@@ -62,6 +62,7 @@ struct SimulationParams {
   std::optional<size_t> reset_interval = std::nullopt;
   std::optional<std::string> load_from = std::nullopt;
   std::optional<std::string> save_to = std::nullopt;
+  std::optional<std::string> pairs_log = std::nullopt;  // realized interaction pairs per epoch
   size_t callback_interval = 128;
   size_t save_interval = 0;
   bool permute_programs = true;

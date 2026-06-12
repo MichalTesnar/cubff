@@ -189,6 +189,8 @@ FLAG(std::optional<std::string>, log, std::nullopt, "log file");
 FLAG(std::optional<std::string>, load, std::nullopt, "load a previous save");
 FLAG(std::optional<std::string>, checkpoint_dir, std::nullopt,
      "directory to store checkpoints");
+FLAG(std::optional<std::string>, pairs_log, std::nullopt,
+     "file to log realized interaction pairs (slot_a, slot_b) per epoch");
 FLAG(std::optional<size_t>, reset_interval, std::nullopt, "reset interval");
 FLAG(std::string, lang, "", "language to run");
 FLAG(std::string, interaction_pattern, "",
@@ -229,6 +231,7 @@ int main(int argc, char **argv) {
   params.zero_init = GetFlag(FLAGS_zero_init);
   params.eval_selfrep = GetFlag(FLAGS_eval_selfrep);
   params.save_to = GetFlag(FLAGS_checkpoint_dir);
+  params.pairs_log = GetFlag(FLAGS_pairs_log);
   params.save_interval = GetFlag(FLAGS_save_interval);
   if (params.fixed_shuffle &&
       (params.num_programs & (params.num_programs - 1)) != 0) {

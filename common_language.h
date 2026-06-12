@@ -426,6 +426,18 @@ void Simulation<Language>::RunSimulation(
   std::vector<uint8_t> brotlified_data(
       BrotliEncoderMaxCompressedSize(num_programs * kSingleTapeSize));
 
+  // Provenance: log realized interaction pairs (slot_a, slot_b) per epoch.
+  // Format: header ["CUBFFPRS", num_programs:u64, seed:u64, mutation_prob:u64],
+  // then per epoch [epoch:u64, num_pairs:u64, num_pairs*{a:u32, b:u32}].
+  FILE *pairs_file = nullptr;
+  if (params.pairs_log.has_value()) {
+    pairs_file = CheckFopen(params.pairs_log->c_str(), "wb");
+    uint64_t hdr[3] = {(uint64_t)num_programs, (uint64_t)params.seed,
+                       (uint64_t)params.mutation_prob};
+    fwrite("CUBFFPRS", 1, 8, pairs_file);
+    fwrite(hdr, sizeof(uint64_t), 3, pairs_file);
+  }
+
   size_t num_runs = 0;
   auto start = std::chrono::high_resolution_clock::now();
   auto simulation_start = std::chrono::high_resolution_clock::now();
@@ -486,6 +498,14 @@ void Simulation<Language>::RunSimulation(
     }
 
     shuf_idx.Write(s.data(), num_programs);
+
+    // Record the pairs that will actually interact this epoch (the first
+    // num_indices pairs of the shuffle): slot_a = s[2i], slot_b = s[2i+1].
+    if (pairs_file) {
+      uint64_t rec[2] = {(uint64_t)epoch, (uint64_t)num_indices};
+      fwrite(rec, sizeof(uint64_t), 2, pairs_file);
+      fwrite(s.data(), sizeof(uint32_t), 2 * num_indices, pairs_file);
+    }
 
     RUN((num_programs + 2 * kNumThreads - 1) / (2 * kNumThreads), kNumThreads,
         MutateAndRunPrograms<Language>, programs.Get(), shuf_idx.Get(),
@@ -594,4 +614,5 @@ void Simulation<Language>::RunSimulation(
       reset_index++;
     }
   }
+  if (pairs_file) fclose(pairs_file);
 }
