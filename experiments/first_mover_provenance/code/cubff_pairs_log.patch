@@ -1,0 +1,92 @@
+From f029b99d97481043b36d18a0f511666d19f625b0 Mon Sep 17 00:00:00 2001
+From: MichalTesnar <michal.tesnar007@gmail.com>
+Date: Fri, 12 Jun 2026 20:38:22 +0200
+Subject: [PATCH] Add --pairs_log: dump realized interaction pairs per epoch
+ for provenance
+
+---
+ common.h          |  1 +
+ common_language.h | 21 +++++++++++++++++++++
+ main.cc           |  3 +++
+ 3 files changed, 25 insertions(+)
+
+diff --git a/common.h b/common.h
+index c6e4965..4bd986c 100644
+--- a/common.h
++++ b/common.h
+@@ -62,6 +62,7 @@ struct SimulationParams {
+   std::optional<size_t> reset_interval = std::nullopt;
+   std::optional<std::string> load_from = std::nullopt;
+   std::optional<std::string> save_to = std::nullopt;
++  std::optional<std::string> pairs_log = std::nullopt;  // realized interaction pairs per epoch
+   size_t callback_interval = 128;
+   size_t save_interval = 0;
+   bool permute_programs = true;
+diff --git a/common_language.h b/common_language.h
+index 04946a6..ea51116 100644
+--- a/common_language.h
++++ b/common_language.h
+@@ -426,6 +426,18 @@ void Simulation<Language>::RunSimulation(
+   std::vector<uint8_t> brotlified_data(
+       BrotliEncoderMaxCompressedSize(num_programs * kSingleTapeSize));
+ 
++  // Provenance: log realized interaction pairs (slot_a, slot_b) per epoch.
++  // Format: header ["CUBFFPRS", num_programs:u64, seed:u64, mutation_prob:u64],
++  // then per epoch [epoch:u64, num_pairs:u64, num_pairs*{a:u32, b:u32}].
++  FILE *pairs_file = nullptr;
++  if (params.pairs_log.has_value()) {
++    pairs_file = CheckFopen(params.pairs_log->c_str(), "wb");
++    uint64_t hdr[3] = {(uint64_t)num_programs, (uint64_t)params.seed,
++                       (uint64_t)params.mutation_prob};
++    fwrite("CUBFFPRS", 1, 8, pairs_file);
++    fwrite(hdr, sizeof(uint64_t), 3, pairs_file);
++  }
++
+   size_t num_runs = 0;
+   auto start = std::chrono::high_resolution_clock::now();
+   auto simulation_start = std::chrono::high_resolution_clock::now();
+@@ -487,6 +499,14 @@ void Simulation<Language>::RunSimulation(
+ 
+     shuf_idx.Write(s.data(), num_programs);
+ 
++    // Record the pairs that will actually interact this epoch (the first
++    // num_indices pairs of the shuffle): slot_a = s[2i], slot_b = s[2i+1].
++    if (pairs_file) {
++      uint64_t rec[2] = {(uint64_t)epoch, (uint64_t)num_indices};
++      fwrite(rec, sizeof(uint64_t), 2, pairs_file);
++      fwrite(s.data(), sizeof(uint32_t), 2 * num_indices, pairs_file);
++    }
++
+     RUN((num_programs + 2 * kNumThreads - 1) / (2 * kNumThreads), kNumThreads,
+         MutateAndRunPrograms<Language>, programs.Get(), shuf_idx.Get(),
+         seed(epoch), params.mutation_prob, insn_count.Get(), num_programs,
+@@ -594,4 +614,5 @@ void Simulation<Language>::RunSimulation(
+       reset_index++;
+     }
+   }
++  if (pairs_file) fclose(pairs_file);
+ }
+diff --git a/main.cc b/main.cc
+index 2bbd34f..51ccf2e 100644
+--- a/main.cc
++++ b/main.cc
+@@ -189,6 +189,8 @@ FLAG(std::optional<std::string>, log, std::nullopt, "log file");
+ FLAG(std::optional<std::string>, load, std::nullopt, "load a previous save");
+ FLAG(std::optional<std::string>, checkpoint_dir, std::nullopt,
+      "directory to store checkpoints");
++FLAG(std::optional<std::string>, pairs_log, std::nullopt,
++     "file to log realized interaction pairs (slot_a, slot_b) per epoch");
+ FLAG(std::optional<size_t>, reset_interval, std::nullopt, "reset interval");
+ FLAG(std::string, lang, "", "language to run");
+ FLAG(std::string, interaction_pattern, "",
+@@ -229,6 +231,7 @@ int main(int argc, char **argv) {
+   params.zero_init = GetFlag(FLAGS_zero_init);
+   params.eval_selfrep = GetFlag(FLAGS_eval_selfrep);
+   params.save_to = GetFlag(FLAGS_checkpoint_dir);
++  params.pairs_log = GetFlag(FLAGS_pairs_log);
+   params.save_interval = GetFlag(FLAGS_save_interval);
+   if (params.fixed_shuffle &&
+       (params.num_programs & (params.num_programs - 1)) != 0) {
+-- 
+2.43.0
+

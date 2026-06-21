@@ -1,0 +1,9 @@
+lang=bff_noheads
+num_programs=131072
+seed=2
+mutation_prob=0.000244
+steps_per_interaction=8192
+binary=cubff_prov_gpu (CUDA sm_75)
+csv=bff_noheads_n131072_seed2.csv
+pairs_log=/cluster/scratch/mtesnar/cubff_prov/bff_noheads_n131072_seed2/pairs.bin
+checkpoints=/cluster/scratch/mtesnar/cubff_prov/bff_noheads_n131072_seed2/ckpt (every 128 epochs)
