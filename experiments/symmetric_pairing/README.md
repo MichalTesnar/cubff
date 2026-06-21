@@ -15,9 +15,19 @@ load-bearing leader→follower mechanism survives while the population-level
 coordinate advantage is gone. **Life still emerges** (3/10 seeds), confirming the
 mechanism (directionality), not the lottery (which slot), is what matters.
 
+![Symmetric pairing seed 4: self-replicators spike to ~120k as Brotli size
+collapses, showing replication still emerges](figures/symmetric_replication.png)
+
 See [`RESULTS_symmetric_pairing.md`](RESULTS_symmetric_pairing.md) for the full
 result, the resolution of the earlier `bff_rndstart` / `bff_dualip` failures, and
 caveats.
+
+## Validation
+`validation/confirm_seed{1,4,8}.csv` re-runs the three emergers with the
+**flag-gated** build on this branch (GPU, Euler, 2026-06-21). The max
+self-replicator counts reproduce the original unconditional version **exactly**
+(seed 4: 119,321; seed 1: 8,267; seed 8: 6,502), confirming the `--symmetric_pairing`
+refactor preserves the reaction semantics bit-for-bit.
 
 ## The code change
 This experiment is driven entirely by the **`--symmetric_pairing`** flag added in

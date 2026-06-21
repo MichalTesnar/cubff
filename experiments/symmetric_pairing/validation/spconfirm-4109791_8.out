@@ -1,0 +1,7 @@
+Identity added: /cluster/home/mtesnar/.ssh/id_ed25519_euler (mtesnar@eu-login-29)
+NVIDIA GeForce RTX 2080 Ti, 7.5
+=== NEW flag-gated build, --symmetric_pairing, bff_noheads 131072, seed 8 ===
+=== done seed 8 ===
+8065,5758686,131072,0.579780,1447
+8193,6021789,131072,0.424924,1072
+max selfreps seed 8: 6502

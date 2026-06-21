@@ -1,0 +1,7 @@
+Error connecting to agent: No such file or directory
+NVIDIA GeForce RTX 2080 Ti, 7.5
+=== NEW flag-gated build, --symmetric_pairing, bff_noheads 131072, seed 4 ===
+=== done seed 4 ===
+3713,3916287,131072,2.354941,12795
+3841,2966274,131072,3.225517,119321
+max selfreps seed 4: 119321
