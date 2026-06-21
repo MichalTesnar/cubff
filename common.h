@@ -69,6 +69,7 @@ struct SimulationParams {
   bool fixed_shuffle = false;
   bool zero_init = false;
   bool eval_selfrep = false;
+  bool symmetric_pairing = false;  // run both pair orders, keep each 2nd half
   std::vector<std::vector<uint32_t>> allowed_interactions;
 };
 

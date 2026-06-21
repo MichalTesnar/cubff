@@ -202,6 +202,9 @@ FLAG(bool, permute_programs, true,
 FLAG(bool, fixed_shuffle, false, "deterministic shuffling pattern");
 FLAG(bool, zero_init, false, "zero init");
 FLAG(bool, eval_selfrep, false, "evaluate self replication in every epoch");
+FLAG(bool, symmetric_pairing, false,
+     "run both pair orders [a|b] and [b|a], keep each second half (removes "
+     "first-mover positional advantage; soup size preserved)");
 FLAG(size_t, print_interval, 64, "interval between prints");
 FLAG(size_t, save_interval, 256, "interval between saves");
 FLAG(size_t, clear_interval, 2048, "interval between clears");
@@ -230,6 +233,7 @@ int main(int argc, char **argv) {
   params.fixed_shuffle = GetFlag(FLAGS_fixed_shuffle);
   params.zero_init = GetFlag(FLAGS_zero_init);
   params.eval_selfrep = GetFlag(FLAGS_eval_selfrep);
+  params.symmetric_pairing = GetFlag(FLAGS_symmetric_pairing);
   params.save_to = GetFlag(FLAGS_checkpoint_dir);
   params.pairs_log = GetFlag(FLAGS_pairs_log);
   params.save_interval = GetFlag(FLAGS_save_interval);

@@ -154,17 +154,81 @@ __global__ void InitPrograms(size_t seed, size_t num_programs,
   }
 }
 
+// Symmetric pairing (opt-in via --symmetric_pairing). The default BFF reaction
+// runs a single ordered tape [p1 | p2], giving the program in the first slot a
+// positional "first-mover" advantage. Symmetric pairing removes that lottery
+// while keeping leader->follower copy directionality: run BOTH orders and keep
+// the SECOND positional half of each (the downstream slot, where a replicating
+// leader writes its copy).
+//   Run A = [p1 | p2] -> its second half becomes the new p2 slot.
+//   Run B = [p2 | p1] -> its second half becomes the new p1 slot.
+// Two tapes in, two out: soup size unchanged; each reaction is two executions.
+template <typename Language>
+__device__ void RunSymmetricPairing(uint8_t *programs, uint32_t p1, uint32_t p2,
+                                    size_t seed, uint32_t mutation_prob,
+                                    size_t index, size_t num_programs,
+                                    size_t num_indices,
+                                    unsigned long long *insn_count) {
+  constexpr size_t N = kSingleTapeSize;
+  uint8_t tape[2 * N] = {};
+  uint8_t out1[N];
+  uint8_t out2[N];
+  size_t ops = 0;
+
+  // ---- Run A: leader p1 ----
+  for (size_t i = 0; i < N; i++) {
+    tape[i] = programs[p1 * N + i];
+    tape[i + N] = programs[p2 * N + i];
+  }
+  for (size_t i = 0; i < 2 * N; i++) {
+    uint64_t rng = SplitMix64((num_programs * seed + index) * (4 * N) + i);
+    uint8_t repl = rng & 0xFF;
+    uint64_t prob_rng = (rng >> 8) & ((1ULL << 30) - 1);
+    if (prob_rng < mutation_prob) tape[i] = repl;
+  }
+  if (index < num_indices) ops += Language::Evaluate(tape, 8 * 1024, false);
+  for (size_t i = 0; i < N; i++) out2[i] = tape[i + N];  // keep second half
+
+  // ---- Run B: leader p2 ----
+  for (size_t i = 0; i < N; i++) {
+    tape[i] = programs[p2 * N + i];
+    tape[i + N] = programs[p1 * N + i];
+  }
+  for (size_t i = 0; i < 2 * N; i++) {
+    uint64_t rng =
+        SplitMix64((num_programs * seed + index) * (4 * N) + 2 * N + i);
+    uint8_t repl = rng & 0xFF;
+    uint64_t prob_rng = (rng >> 8) & ((1ULL << 30) - 1);
+    if (prob_rng < mutation_prob) tape[i] = repl;
+  }
+  if (index < num_indices) ops += Language::Evaluate(tape, 8 * 1024, false);
+  for (size_t i = 0; i < N; i++) out1[i] = tape[i + N];  // keep second half
+
+  // ---- write back ----
+  for (size_t i = 0; i < N; i++) {
+    programs[p1 * N + i] = out1[i];
+    programs[p2 * N + i] = out2[i];
+  }
+  IncreaseInsnCount(ops, insn_count);
+}
+
 template <typename Language>
 __global__ void MutateAndRunPrograms(uint8_t *programs,
                                      const uint32_t *shuf_idx, size_t seed,
                                      uint32_t mutation_prob,
                                      unsigned long long *insn_count,
-                                     size_t num_programs, size_t num_indices) {
+                                     size_t num_programs, size_t num_indices,
+                                     bool symmetric_pairing) {
   size_t index = GetIndex();
   uint8_t tape[2 * kSingleTapeSize] = {};
   if (2 * index >= num_programs) return;
   uint32_t p1 = shuf_idx[2 * index];
   uint32_t p2 = shuf_idx[2 * index + 1];
+  if (symmetric_pairing) {
+    RunSymmetricPairing<Language>(programs, p1, p2, seed, mutation_prob, index,
+                                  num_programs, num_indices, insn_count);
+    return;
+  }
   for (size_t i = 0; i < kSingleTapeSize; i++) {
     tape[i] = programs[p1 * kSingleTapeSize + i];
     tape[i + kSingleTapeSize] = programs[p2 * kSingleTapeSize + i];
@@ -510,7 +574,7 @@ void Simulation<Language>::RunSimulation(
     RUN((num_programs + 2 * kNumThreads - 1) / (2 * kNumThreads), kNumThreads,
         MutateAndRunPrograms<Language>, programs.Get(), shuf_idx.Get(),
         seed(epoch), params.mutation_prob, insn_count.Get(), num_programs,
-        num_indices);
+        num_indices, params.symmetric_pairing);
     num_runs += num_indices;
 
     if (epoch % params.callback_interval == 0) {

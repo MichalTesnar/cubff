@@ -47,6 +47,8 @@ PYBIND11_MODULE(cubff, m) {
       .def_readwrite("allowed_interactions",
                      &SimulationParams::allowed_interactions)
       .def_readwrite("eval_selfrep", &SimulationParams::eval_selfrep)
+      .def_readwrite("symmetric_pairing", &SimulationParams::symmetric_pairing)
+      .def_readwrite("pairs_log", &SimulationParams::pairs_log)
       .def(pybind11::init<>());
 
   py::bind_vector<std::vector<uint8_t>>(m, "VectorUint8",
